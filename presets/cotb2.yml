@@ -1,0 +1,7 @@
+# CotB2 diterpene cyclase (cyclooctat-9-en-7-ol synthase) with the substrate analogue
+# GGSPP and Mg2+ (Driller et al., Nat. Commun. 2018)
+source: 5GUE
+ligand: GGS
+chains: A
+title: "CotB2 diterpene cyclase · GGSPP · Mg2+"
+subtitle: "PDB 5GUE"

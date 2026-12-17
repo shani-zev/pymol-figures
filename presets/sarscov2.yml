@@ -1,0 +1,7 @@
+# SARS-CoV-2 main protease (Mpro) covalently bound to nirmatrelvir (PF-07321332)
+source: 7SI9
+ligand: 4WI
+ligand_name: Nirmatrelvir
+title: "SARS-CoV-2 Mpro · nirmatrelvir"
+subtitle: "PDB 7SI9"
+highlight: H41,C145,H163,E166

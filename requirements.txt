@@ -1,0 +1,8 @@
+pymol-open-source-whl
+rdkit
+numpy
+pillow
+imageio
+imageio-ffmpeg
+pyyaml
+truststore

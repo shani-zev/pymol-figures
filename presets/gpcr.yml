@@ -1,0 +1,8 @@
+# β2-adrenergic receptor bound to the inverse agonist carazolol (Cherezov et al., Science 2007)
+source: 2RH1
+ligand: CAU
+remove: resi 1000-1200        # T4 lysozyme fusion inserted in ICL3
+view: membrane                # TM bundle vertical, extracellular side up
+title: "β2-adrenergic receptor · carazolol"
+subtitle: "PDB 2RH1"
+highlight: D113,S203,S207,N312,F290
