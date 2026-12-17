@@ -14,6 +14,12 @@ ready-to-open PyMOL session and animations. It runs fully headless with open-sou
 |---|---|
 | ![fly-through](assets/flythrough.gif) | ![wipe](assets/before_after_wipe.gif) |
 
+## Two looks: article and commercial
+`--mode article` (default) gives full detail for papers: every pocket residue, distances and backbone contacts.
+`--mode commercial` is simple and clear for slides, websites and social posts: only the key contacts, big labels and no numbers.
+
+![Commercial mode](assets/commercial_story.png)
+
 ## What you get
 - **Overview**: clean cartoon with a transparent surface and the ligand as spheres. The camera is chosen automatically so the ligand is visible; membrane proteins are shown with the TM bundle vertical.
 - **Binding pocket**: residues within 4.5 Å as sticks, key residues highlighted, labels that avoid each other, interaction dashes coloured by type, and a legend.
@@ -45,6 +51,7 @@ python run.py 6LU7                                      # auto-detect the ligand
 python run.py my_complex.pdb --ligand LIG --recipes overview,pocket,map2d,fly
 python run.py 2RH1 --ligand CAU --remove "resi 1000-1200" --view membrane --recipes all
 python run.py --preset sarscov2                         # bundled example
+python run.py --preset sarscov2 --mode commercial       # simple, clean version
 ```
 `run.py` works from any directory, and outputs land in `./out/<name>/`. Run `python run.py -h` to see all options.
 

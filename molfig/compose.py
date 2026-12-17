@@ -150,6 +150,7 @@ def _arrow(img, p, q, width=8, color=(242, 142, 43)):
 
 
 STEPS = ("Zoom out", "Zoom in: active site", "2D interaction map")
+STEPS_SIMPLE = ("The protein", "The binding site", "The key contacts")
 
 
 def story(overview, pocket, map2d, path, size=(3600, 1200), steps=STEPS):
@@ -186,12 +187,12 @@ def story_portrait(overview, pocket, map2d, W=1080, H=900, steps=STEPS):
     return canvas
 
 
-def before_after_story(before_path, overview, pocket, map2d, path, size=(1080, 1350)):
+def before_after_story(before_path, overview, pocket, map2d, path, size=(1080, 1350), steps=STEPS):
     W, H = size
     bh = int(H * 0.27)
     canvas = Image.new("RGB", (W, H), "white")
     canvas.paste(tag(_contain(Image.open(before_path), W, bh, "black"), "Before"), (0, 0))
-    after = story_portrait(overview, pocket, map2d, W, H - bh - 6)
+    after = story_portrait(overview, pocket, map2d, W, H - bh - 6, steps=steps)
     after = tag(after, "After", corner="tr")
     canvas.paste(after, (0, bh + 6))
     ImageDraw.Draw(canvas).line([(0, bh + 3), (W, bh + 3)], fill=(225, 228, 232), width=6)

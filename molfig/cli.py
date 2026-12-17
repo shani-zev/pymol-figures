@@ -34,6 +34,9 @@ def parse(argv=None):
     p.add_argument("--ligand", help="RESN, RESN:CHAIN or RESN:CHAIN:RESI (default: auto)")
     p.add_argument("--chains", help="keep only these chains, e.g. A or A,B")
     p.add_argument("--remove", help="PyMOL selection to delete (e.g. fusion protein)")
+    p.add_argument("--mode", default="article", choices=["article", "commercial"],
+                   help="article: full detail (all pocket residues, distances); commercial: "
+                        "simple and clean (key contacts only, big labels, no numbers)")
     p.add_argument("--style", default="nature", choices=["nature", "pastel", "dark"])
     p.add_argument("--color", dest="scheme", default="chain", choices=["chain", "spectrum", "ss", "single"])
     p.add_argument("--view", dest="view_mode", default="auto", choices=["auto", "membrane", "ligand"])
@@ -73,11 +76,12 @@ def parse(argv=None):
 def main(argv=None):
     a = parse(argv)
     from . import figures, animate
-    from .compose import before_after, before_after_story, story
+    from .compose import STEPS, STEPS_SIMPLE, before_after, before_after_story, story
 
     recipes = RECIPES if a.recipes == "all" else [r.strip() for r in a.recipes.split(",")]
     name = os.path.splitext(os.path.basename(str(a.source)))[0].upper()
-    out = a.out or os.path.join("out", name)
+    out = a.out or os.path.join("out", name + ("_commercial" if a.mode == "commercial" else ""))
+    steps = STEPS_SIMPLE if a.mode == "commercial" else STEPS
     os.makedirs(out, exist_ok=True)
     hl = a.highlight.split(",") if isinstance(a.highlight, str) else (a.highlight or [])
     t0 = time.time()
@@ -85,11 +89,12 @@ def main(argv=None):
 
     sc = figures.Scene(a.source, a.ligand, a.chains, a.remove, a.style, a.scheme, a.cutoff,
                        a.view_mode, hl, a.label_style, a.title, a.subtitle,
-                       show_hydrophobic=a.show_hydrophobic, max_labels=a.max_labels, out=out)
+                       show_hydrophobic=a.show_hydrophobic, max_labels=a.max_labels, out=out,
+                       mode=a.mode, ligand_name=a.ligand_name)
 
     if any(r in recipes for r in ("overview", "before", "compare", "wipe")):
         p = os.path.join(out, "overview.png")
-        figures.overview(sc, p, a.width, a.height)
+        figures.overview(sc, p, a.width, a.height, title=a.mode != "commercial")
         made.append(p)
     if any(r in recipes for r in ("before", "compare", "wipe")):
         v, w, h = getattr(sc, "last_overview", (None, a.width, a.height))
@@ -104,6 +109,8 @@ def main(argv=None):
         from . import ligand2d
         lname = a.ligand_name or sc.lig_resn
         t = f"{lname} ({sc.lig_resn}) · {sc.name}" if a.ligand_name else f"{sc.lig_resn} · {sc.name}"
+        if a.mode == "commercial":
+            t = f"How {lname} binds" if a.ligand_name else f"How {sc.lig_resn} binds"
         if ligand2d.interaction_map(sc, map2d, title=t):
             made.append(map2d)
     have_map = os.path.exists(map2d) and sc.lig
@@ -116,11 +123,11 @@ def main(argv=None):
     ov, pk = os.path.join(out, "overview.png"), os.path.join(out, "pocket.png")
     if "story" in recipes and have_map and os.path.exists(pk):
         p = os.path.join(out, "story.png")
-        made.append(story(ov, pk, map2d, p))
+        made.append(story(ov, pk, map2d, p, steps=steps))
     if "compare" in recipes:
         p = os.path.join(out, "before_after.png")
         if have_map and os.path.exists(pk):
-            before_after_story(os.path.join(out, "before.png"), ov, pk, map2d, p)
+            before_after_story(os.path.join(out, "before.png"), ov, pk, map2d, p, steps=steps)
         else:
             before_after(os.path.join(out, "before.png"), ov, p, caption=a.title)
         made.append(p)

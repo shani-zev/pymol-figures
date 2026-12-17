@@ -31,12 +31,17 @@ Collect (ask only if it cannot be inferred):
 - **Orientation**: `--view membrane` for membrane proteins (TM bundle vertical,
   ligand side up); otherwise `auto` (camera searched for best ligand visibility).
 - **Emphasis**: `--highlight D113,N312` residues to label/colour as key.
+- **Audience** (`--mode`):
+  - `article` (default): full detail for papers — every pocket residue, distances, backbone "(bb)" bubbles, hydrophobic contacts.
+  - `commercial`: simple and clear for websites, slides, LinkedIn, marketing — only residues that make real contacts, few big labels, no numbers, one bubble per residue, step labels "The protein → The binding site → The key contacts". Outputs go to `out/<ID>_commercial/`.
+  If the user wants both, run twice (once per mode).
 - **Look**: `--style nature|pastel|dark`, `--color chain|spectrum|ss|single`, `--title`, `--subtitle`.
 
 ## 2. Run
 ```
 <py> <skill>/run.py <PDB_ID|file> [options] --recipes <list>
 <py> <skill>/run.py --preset sarscov2          # bundled preset (or a path to your own YAML)
+<py> <skill>/run.py --preset sarscov2 --mode commercial   # clean, simple version
 ```
 Recipes (comma-separated or `all`):
 | recipe | output |

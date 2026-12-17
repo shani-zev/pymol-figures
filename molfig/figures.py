@@ -16,13 +16,21 @@ class Scene:
     def __init__(self, src, ligand_spec=None, chains=None, remove=None, style="nature",
                  scheme="chain", cutoff=4.5, view_mode="auto", highlight=None,
                  label_style="one", title=None, subtitle=None, keep_waters=False,
-                 show_hydrophobic=False, max_labels=14, out="out"):
+                 show_hydrophobic=False, max_labels=14, out="out", mode="article",
+                 ligand_name=None):
         self.src, self.ligand_spec, self.chains, self.remove = src, ligand_spec, chains, remove
         self.style, self.scheme, self.cutoff, self.view_mode = style, scheme, cutoff, view_mode
         self.highlight = [h.strip().upper() for h in (highlight or []) if h.strip()]
         self.label_style, self.title, self.subtitle = label_style, title, subtitle
         self.keep_waters, self.show_hydrophobic, self.max_labels = keep_waters, show_hydrophobic, max_labels
         self.out = out
+        # "article": every pocket residue, distances, full legend.
+        # "commercial": only residues that make real contacts, few big labels, clean look.
+        self.mode, self.ligand_name = mode, ligand_name
+        self.simple = mode == "commercial"
+        if self.simple:
+            self.show_hydrophobic = False
+            self.max_labels = min(self.max_labels, 6)
         os.makedirs(out, exist_ok=True)
         self.setup()
 
@@ -100,19 +108,22 @@ class Scene:
     def style_pocket(self, surface=False, cartoon_alpha=0.45):
         self._base()
         cmd.delete("surf_obj")
-        cmd.set("cartoon_transparency", cartoon_alpha)
+        cmd.set("cartoon_transparency", 0.6 if self.simple else cartoon_alpha)
         styles.color_context(OBJ, self.style)
         if not self.lig:
             return
-        cmd.show("sticks", "pocket and not name N+C+O")
+        key = self.key_residue_sels()
+        if self.simple and key:
+            cmd.show("sticks", f"({' or '.join(key)}) and not name N+C+O")
+        else:
+            cmd.show("sticks", "pocket and not name N+C+O")
         # backbone atoms that actually interact
         for it in self.inters:
             if it.res_atom in ("N", "O", "C", "CA") and it.kind in ("hbond", "salt_bridge", "metal"):
                 cmd.show("sticks", f"byres ({OBJ} and index {it.idx2})")
-        cmd.set("stick_radius", 0.16, "pocket")
+        cmd.set("stick_radius", 0.2 if self.simple else 0.16, "pocket")
         styles.color_by_element("pocket and not name CA", self.S["pocket_c"])
         cmd.set("stick_color", hex_color(self.S["pocket_c"]), "pocket and name CA")
-        key = self.key_residue_sels()
         if key:
             ks = " or ".join(key)
             styles.color_by_element(f"({ks}) and not name CA", self.S["highlight_c"])
@@ -169,14 +180,18 @@ class Scene:
         items = []
         if not self.lig:
             return items
-        ranked = interactions.key_residues(self.inters, include_hydrophobic=True)
+        if self.simple:
+            which = "key"
+        # commercial: label only residues drawn as sticks (polar contacts + highlights)
+        ranked = interactions.key_residues(self.inters, include_hydrophobic=not self.simple)
         hl = [self._res_sel(h) for h in self.highlight]
         hl_keys = set()
         for s in hl:
             if s:
                 cmd.iterate(f"{s} and name CA", "k.add((chain, resi))", space={"k": hl_keys})
         polar = set(interactions.key_residues(self.inters, include_hydrophobic=False))
-        model = cmd.get_model("pocket and not hydro")
+        hl_sel = " or ".join(x for x in hl if x)
+        model = cmd.get_model(f"(pocket{' or ' + hl_sel if hl_sel else ''}) and polymer and not hydro")
         res = {}
         for a in model.atom:
             res.setdefault((a.chain, a.resi, a.resn), []).append(a)
@@ -185,7 +200,7 @@ class Scene:
             for k in res:
                 if interactions._resname(type("A", (), dict(resn=k[2], resi=k[1], chain=k[0]))) == r:
                     order.append(k)
-        order += [k for k in res if k in hl_keys and k not in order]
+        order += [k for k in res if k[:2] in hl_keys and k not in order]
         if which == "all":
             order += [k for k in res if k not in order]
         order = order[: self.max_labels]
@@ -197,7 +212,7 @@ class Scene:
             tip = max(sc, key=lambda a: np.linalg.norm(np.array(a.coord) - ca_xyz)) if sc else ca
             anchor = (np.array(tip.coord) + ca_xyz) / 2 if sc else ca_xyz
             rn = interactions._resname(type("A", (), dict(resn=k[2], resi=k[1], chain=k[0])))
-            is_key = rn in polar or k in hl_keys
+            is_key = rn in polar or k[:2] in hl_keys
             items.append(dict(text=annotate.residue_text(k[2], k[1], self.label_style),
                               anchor=anchor, toward=self.lig_center,
                               color=self.S["label"] if is_key else "#6B6B6B"))
@@ -210,7 +225,8 @@ class Scene:
                 continue
             if it.kind not in kinds:
                 kinds.append(it.kind)
-        e = [(f"Ligand ({self.lig_resn})", self.S["ligand_c"], "swatch")] if self.lig else []
+        lname = self.ligand_name if (self.simple and self.ligand_name) else f"Ligand ({self.lig_resn})"
+        e = [(lname, self.S["ligand_c"], "swatch")] if self.lig else []
         e += [(interactions.NAMES[k], interactions.COLORS[k], "line" if k == "covalent" else "dash")
               for k in kinds]
         if self.metals:
@@ -232,11 +248,13 @@ class Scene:
         if labels:
             avoid = views.coords("lig") if self.lig else None
             annotate.draw_labels(img, v, labels, halo="#FFFFFF" if self.style != "dark" else "#000000",
-                                 avoid_points=avoid, alpha=label_alpha)
+                                 avoid_points=avoid, alpha=label_alpha,
+                                 size=max(18, int(h * 0.04)) if self.simple else None)
         if legend:
             annotate.legend(img, self.legend_entries(), corner="br",
                             bg=("#FFFFFF" if self.style != "dark" else "#111111"),
-                            fg=self.S["label"])
+                            fg=self.S["label"],
+                            size=max(16, int(h * 0.03)) if self.simple else None)
         if title and self.title:
             annotate.title(img, self.title, self.subtitle, color=self.S["label"])
         if letter:

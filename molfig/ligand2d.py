@@ -160,8 +160,13 @@ TINT = {"covalent": "#E6E6E6", "salt_bridge": "#FBE3E3", "metal": "#EEE3F4",
 PRIORITY = ["covalent", "salt_bridge", "metal", "hbond", "pi_stack", "cation_pi", "hydrophobic"]
 
 
-def interaction_map(sc, path, size=(1600, 1200), title=None, show_hydrophobic=True):
-    """Draw the 2D interaction diagram for Scene `sc` and save it to `path`."""
+def interaction_map(sc, path, size=(1600, 1200), title=None, show_hydrophobic=True, simple=None):
+    """Draw the 2D interaction diagram for Scene `sc` and save it to `path`.
+    simple (default: sc.simple, i.e. commercial mode): no distances, no hydrophobic
+    contacts, one bubble per residue, bigger text."""
+    simple = getattr(sc, "simple", False) if simple is None else simple
+    if simple:
+        show_hydrophobic = False
     W, H = size
     mol, origin = ligand_mol(sc.lig_resn, "lig")
     if mol is None:
@@ -201,6 +206,18 @@ def interaction_map(sc, path, size=(1600, 1200), title=None, show_hydrophobic=Tr
         else:
             del per_res[key]
 
+    # commercial: one bubble per residue unless its contacts are far apart on the ligand
+    if simple:
+        xy = mol.GetConformer().GetPositions()[:, :2]
+        for key in [k for k in per_res if k.endswith(" bb")]:
+            base = key[:-3]
+            if base not in per_res:
+                continue
+            ca = xy[[a for _, an in per_res[key] for a in an]].mean(0)
+            cb = xy[[a for _, an in per_res[base] for a in an]].mean(0)
+            if np.linalg.norm(ca - cb) < 3.2:   # ~2 bond lengths
+                per_res[base] += per_res.pop(key)
+
     # highlight atoms that interact
     hl_atoms, hl_cols = [], {}
     for key, lst in per_res.items():
@@ -218,9 +235,9 @@ def interaction_map(sc, path, size=(1600, 1200), title=None, show_hydrophobic=Tr
     d2d = rdMolDraw2D.MolDraw2DCairo(W, H)
     o = d2d.drawOptions()
     o.padding = 0.2
-    o.bondLineWidth = 3
-    o.minFontSize = 22
-    o.maxFontSize = 30
+    o.bondLineWidth = 4 if simple else 3
+    o.minFontSize = 26 if simple else 22
+    o.maxFontSize = 34 if simple else 30
     o.highlightRadius = 0.45
     o.fillHighlights = True
     o.clearBackground = True
@@ -234,7 +251,7 @@ def interaction_map(sc, path, size=(1600, 1200), title=None, show_hydrophobic=Tr
 
     # ---- place residue bubbles: candidate positions around the ligand, cost =
     #      line length + crossings with ligand bonds / earlier lines + overlaps ----
-    f_res = font(28, "bold")
+    f_res = font(36 if simple else 28, "bold")
     f_small = font(20, "regular")
     dr = ImageDraw.Draw(img)
     bonds = [(P[bd.GetBeginAtomIdx()], P[bd.GetEndAtomIdx()], bd.GetBeginAtomIdx(), bd.GetEndAtomIdx())
@@ -252,7 +269,7 @@ def interaction_map(sc, path, size=(1600, 1200), title=None, show_hydrophobic=Tr
         anchor_idx = [x[1] for x in lst]
         anchors = np.array([P[a].mean(0) for a in anchor_idx])
         main = min((it.kind for it, _ in lst), key=PRIORITY.index)
-        label = _res_label(key)
+        label = _res_label(key[:-3] if (simple and key.endswith(" bb")) else key)
         if main == "metal":
             label = key.rstrip("0123456789").capitalize() + "2+"
         tw, th = dr.textbbox((0, 0), label, font=f_res)[2:]
@@ -278,6 +295,12 @@ def interaction_map(sc, path, size=(1600, 1200), title=None, show_hydrophobic=Tr
                 for l1, l2 in lines_drawn:
                     if _cross(c, an, l1, l2):
                         cost += 250
+                for q in boxes:  # new line passing under an existing bubble
+                    if _seg_box(c, an, q):
+                        cost += 600
+            for l1, l2 in lines_drawn:  # new bubble sitting on an existing line
+                if _seg_box(l1, l2, bx, pad=6, skip_ends=False):
+                    cost += 600
             if cost < best_cost:
                 best, best_cost = (c, bx), cost
         if best is None:
@@ -297,7 +320,9 @@ def interaction_map(sc, path, size=(1600, 1200), title=None, show_hydrophobic=Tr
             elif it.kind == "hydrophobic":
                 _dashed(dr, a, end, _hex("#B5B5B5"), 3, 4, 8)
             else:
-                _dashed(dr, a, end, _hex(col), 4, 12, 9)
+                _dashed(dr, a, end, _hex(col), 6 if simple else 4, 14 if simple else 12, 9)
+                if simple:
+                    continue
                 if it.kind in ("hbond", "salt_bridge", "metal"):
                     m = (a + end) / 2
                     t = f"{it.distance:.1f} Å"
@@ -322,15 +347,16 @@ def interaction_map(sc, path, size=(1600, 1200), title=None, show_hydrophobic=Tr
             if it.kind not in kinds:
                 kinds.append(it.kind)
     kinds = [k for k in PRIORITY if k in kinds]
-    f_leg, f_t = font(24, "regular"), font(36, "bold")
-    t = title or f"2D interaction map · {sc.lig_resn}"
+    f_leg, f_t = (font(30, "regular"), font(46, "bold")) if simple else (font(24, "regular"), font(36, "bold"))
+    t = "" if simple else (title or f"2D interaction map · {sc.lig_resn}")
     tmp = ImageDraw.Draw(body)
     leg_w = sum(70 + tmp.textbbox((0, 0), I.NAMES[k], font=f_leg)[2] + 36 for k in kinds)
     tw = tmp.textbbox((0, 0), t, font=f_t)[2]
     CW = max(body.width, leg_w + 40, tw + 56)
-    CH = body.height + 80 + 70
+    top = 80 if t else 10
+    CH = body.height + top + 70
     out = Image.new("RGB", (CW, CH), "white")
-    out.paste(body, ((CW - body.width) // 2, 80))
+    out.paste(body, ((CW - body.width) // 2, top))
     d = ImageDraw.Draw(out)
     d.text((28, 22), t, font=f_t, fill=_hex("#1F1F1F"))
     x, y = (CW - leg_w) // 2, CH - 52
@@ -351,6 +377,15 @@ def _cross(p1, p2, q1, q2):
     def orient(a, b, c):
         return np.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]))
     return (orient(p1, p2, q1) * orient(p1, p2, q2) < 0) and (orient(q1, q2, p1) * orient(q1, q2, p2) < 0)
+
+
+def _seg_box(p, q, b, pad=10, skip_ends=True):
+    """Does segment p-q pass through box b (ignoring the part inside its own bubble)?"""
+    p, q = np.asarray(p, float), np.asarray(q, float)
+    ts = np.linspace(0.12 if skip_ends else 0.0, 1.0, 40)
+    pts = p + (q - p) * ts[:, None]
+    return bool(((pts[:, 0] > b[0] - pad) & (pts[:, 0] < b[2] + pad) &
+                 (pts[:, 1] > b[1] - pad) & (pts[:, 1] < b[3] + pad)).any())
 
 
 def _box_edge(c, b, a):
