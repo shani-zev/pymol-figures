@@ -38,6 +38,9 @@ def parse(argv=None):
     p.add_argument("--mode", default="article", choices=["article", "commercial"],
                    help="article: full detail (all pocket residues, distances); commercial: "
                         "simple and clean (key contacts only, big labels, no numbers)")
+    p.add_argument("--map2d-style", default="halo", choices=["clean", "halo", "full"],
+                   help="2D ligand figure: clean (structure only), halo (soft glow on atoms that "
+                        "contact the protein, default) or full (detailed interaction map)")
     p.add_argument("--poster", action="store_true",
                    help="poster look: flat colours with thick outlines (ray_trace_mode 3)")
     p.add_argument("--cell", action="store_true",
@@ -128,7 +131,9 @@ def main(argv=None):
         t = f"{lname} ({sc.lig_resn}) · {sc.name}" if a.ligand_name else f"{sc.lig_resn} · {sc.name}"
         if a.mode == "commercial":
             t = f"How {lname} binds" if a.ligand_name else f"How {sc.lig_resn} binds"
-        if ligand2d.interaction_map(sc, map2d, title=t):
+        if a.map2d_style != "full":
+            t = None if a.mode == "commercial" else (f"{lname} · {sc.name}" if a.ligand_name else t)
+        if ligand2d.structure_2d(sc, map2d, style=a.map2d_style, title=t):
             made.append(map2d)
     have_map = os.path.exists(map2d) and sc.lig
     if "panels" in recipes:

@@ -131,14 +131,14 @@ def _step_badge(img, n, text, xy, size=30):
     f = font(size, "bold")
     x, y = xy
     r = int(size * 0.75)
-    d.ellipse([x, y, x + 2 * r, y + 2 * r], fill=(242, 142, 43, 255))
+    d.ellipse([x, y, x + 2 * r, y + 2 * r], fill=(51, 65, 92, 255))
     nw, nh = d.textbbox((0, 0), str(n), font=f)[2:]
     d.text((x + r - nw / 2, y + r - nh / 2 - size * 0.12), str(n), font=f, fill=(255, 255, 255))
     d.text((x + 2 * r + 12, y + r - nh / 2 - size * 0.12), text, font=f, fill=(35, 35, 35),
            stroke_width=4, stroke_fill=(255, 255, 255))
 
 
-def _arrow(img, p, q, width=8, color=(242, 142, 43)):
+def _arrow(img, p, q, width=8, color=(51, 65, 92)):
     d = ImageDraw.Draw(img)
     p, q = np.array(p, float), np.array(q, float)
     d.line([tuple(p), tuple(q)], fill=color, width=width)
@@ -149,7 +149,7 @@ def _arrow(img, p, q, width=8, color=(242, 142, 43)):
               fill=color)
 
 
-STEPS = ("Zoom out", "Zoom in: active site", "2D interaction map")
+STEPS = ("Zoom out", "Zoom in: active site", "2D structure")
 STEPS_SIMPLE = ("The protein", "The binding site", "The key contacts")
 
 
@@ -200,7 +200,7 @@ def before_after_story(before_path, overview, pocket, map2d, path, size=(1080, 1
     return path
 
 
-def rotation_pair(left, right, path, label="90°", gap=200, color=(242, 142, 43)):
+def rotation_pair(left, right, path, label="90°", gap=200, color=(51, 65, 92)):
     """[left] (curved rotation arrow + label) [right]."""
     a, b = Image.open(left).convert("RGB"), Image.open(right).convert("RGB")
     H = max(a.height, b.height)

@@ -27,7 +27,7 @@ METAL_ELEMS = {"Mg", "Ca", "Mn", "Zn", "Fe", "Co", "Ni", "Cu", "Cd", "Na", "K", 
 # colorblind-aware interaction palette (also used in legends)
 COLORS = {  # colour-blind safe: blue / magenta / turquoise / dark yellow, never red next to green
     "hbond": "#0B5FA5",
-    "salt_bridge": "#C2338A",
+    "salt_bridge": "#D55E00",
     "pi_stack": "#00A3A3",
     "cation_pi": "#B8860B",
     "metal": "#6A3D9A",

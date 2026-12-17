@@ -51,7 +51,7 @@ Recipes (comma-separated or `all`):
 | `pocket90` | `pocket_90.png` binding site + the same site turned 90° about Y, with a rotation arrow (shows contacts hidden in one view) |
 | `apoholo` | `apo.png` + `holo.png` same camera, ligand hidden / shown — two slides for a PowerPoint Morph/Fade |
 | `gray` | `*_grayscale.png` black-and-white test of the figures; warns if ligand and surroundings differ only in hue |
-| `map2d` | `interactions_2d.png` RDKit 2D ligand diagram: residue bubbles, coloured contact lines with distances (backbone contacts marked "(bb)") |
+| `map2d` | `interactions_2d.png` clean RDKit 2D structure of the ligand (CoordGen layout, stereo wedges from the 3D pose, covalent attachment labelled). `--map2d-style`: `halo` (default, soft glow on atoms in polar contact), `clean` (structure only), `full` (detailed interaction map with residue bubbles and distances) |
 | `panels` | `panels.png` A–D: front / 90° / top / pocket |
 | `story` | `story.png` 1 zoom out → 2 active site → 3 2D map (landscape) |
 | `session` | `<ID>_session.pse` PyMOL session with scenes `1_overview` and `2_active_site` (PgUp/PgDn), interactions grouped by type |

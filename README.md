@@ -24,7 +24,7 @@ ready-to-open PyMOL session and animations. It runs fully headless with open-sou
 - **Overview**: clean cartoon with a transparent surface and the ligand as spheres. The camera is chosen automatically so the ligand is visible; membrane proteins are shown with the TM bundle vertical.
 - **Binding pocket**: residues within 4.5 Å as sticks, key residues highlighted, labels that avoid each other, interaction dashes coloured by type, and a legend.
 - **Interaction detection**: H-bonds, salt bridges, π-stacking, cation-π, metal coordination, covalent adducts and hydrophobic contacts, written to `interactions.csv`.
-- **2D interaction map** (RDKit): bond orders come from the wwPDB Chemical Component Dictionary. Residue bubbles are linked by colour-coded contact lines with distances; backbone contacts are marked "(bb)".
+- **2D ligand structure** (RDKit): a clean CoordGen layout with stereo wedges taken from the 3D pose. Bond orders come from the wwPDB Chemical Component Dictionary. A soft glow marks atoms in polar contact with the protein, and `--map2d-style full` gives a detailed interaction map instead.
 - **PyMOL session** (`.pse`) with `1_overview` / `2_active_site` scenes to open and adjust yourself.
 - **Composites**: storyboard (zoom out → active site → 2D map), multi-perspective panels (A–D) and before/after images.
 - **Animations**: 360° spin, an overview → pocket fly-through ending on the 2D map, and a before/after slider wipe (MP4 + GIF).
@@ -59,7 +59,7 @@ python run.py --preset sarscov2 --mode commercial       # simple, clean version
 |---|---|
 | `overview` | whole protein, ligand as spheres, transparent surface |
 | `pocket` | close-up with labelled residues, interaction dashes, legend |
-| `map2d` | RDKit 2D ligand interaction map |
+| `map2d` | RDKit 2D ligand structure (`--map2d-style halo/clean/full`) |
 | `pocket90` | binding site + 90° rotated view with a rotation arrow |
 | `apoholo` | apo / holo pair from the same camera (for a PowerPoint Morph) |
 | `gray` | grayscale previews: the black-and-white contrast test |

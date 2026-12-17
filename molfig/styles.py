@@ -11,7 +11,7 @@ PALETTES = {
 }
 
 STYLES = {
-    "nature": dict(bg="white", ligand_c="#F28E2B", pocket_c="#D4D4D4", highlight_c="#3D6DB5",
+    "nature": dict(bg="white", ligand_c="#C2338A", pocket_c="#D4D4D4", highlight_c="#7FB2E5",
                    label="#1F1F1F", halo="white", cartoon_alpha=0.0, surface_alpha=0.78,
                    surface_c="#E9EDF1", context_c="#D5DAE0", palette="nature", outline="black"),
     "pastel": dict(bg="white", ligand_c="#D6336C", pocket_c="#D3D7DB", highlight_c="#7CC4B4",

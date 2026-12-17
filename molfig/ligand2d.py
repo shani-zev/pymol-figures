@@ -409,3 +409,147 @@ def _dashed(dr, p, q, col, width, dash, gap):
         e = min(t + dash, L)
         dr.line([tuple(p + u * t), tuple(p + u * e)], fill=col, width=width)
         t = e + gap
+
+
+# ================================================================ clean 2D structure
+# Muted, colour-blind-friendly atom colours (no pure red next to green).
+_PALETTE = {6: (0.13, 0.13, 0.13), 7: (0.17, 0.36, 0.80), 8: (0.82, 0.22, 0.20),
+            16: (0.78, 0.60, 0.05), 9: (0.11, 0.56, 0.66), 17: (0.11, 0.56, 0.66),
+            35: (0.55, 0.30, 0.15), 15: (0.90, 0.50, 0.00), 0: (0.35, 0.35, 0.35)}
+
+
+def _with_3d_stereo(m, sel):
+    """Copy the 3D coordinates of the modelled ligand onto `m` (matched by atom
+    name) and assign chirality / double-bond geometry from them."""
+    pos = {}
+    for a in cmd.get_model(sel).atom:
+        pos[a.name] = a.coord
+    if not all(a.HasProp("name") and a.GetProp("name") in pos for a in m.GetAtoms()):
+        return m
+    conf = Chem.Conformer(m.GetNumAtoms())
+    for a in m.GetAtoms():
+        conf.SetAtomPosition(a.GetIdx(), [float(x) for x in pos[a.GetProp("name")]])
+    m = Chem.Mol(m)
+    m.RemoveAllConformers()
+    cid = m.AddConformer(conf, assignId=True)
+    Chem.AssignStereochemistryFrom3D(m, confId=cid)
+    m.RemoveAllConformers()
+    return m
+
+
+def structure_2d(sc, path, style="halo", title=None, size=(1600, 1200)):
+    """Clean, publication-style 2D structure of the ligand.
+
+    style="clean": structure only (stereo wedges from the 3D pose; a covalent
+                   attachment to the protein is shown as a labelled bond).
+    style="halo":  + a soft glow on the atoms that make polar contacts with the
+                   protein, without lines or residue bubbles (default).
+    style="full":  the detailed interaction map (interaction_map)."""
+    if style == "full":
+        return interaction_map(sc, path, size=size, title=title)
+    W, H = size
+    mol, origin = ligand_mol(sc.lig_resn, "lig")
+    if mol is None:
+        return None
+    mol = _with_3d_stereo(mol, "lig")
+    name_to_idx = {a.GetProp("name"): a.GetIdx() for a in mol.GetAtoms() if a.HasProp("name")}
+
+    rdDepictor.SetPreferCoordGen(True)
+    rdDepictor.Compute2DCoords(mol)
+    try:
+        rdDepictor.StraightenDepiction(mol)
+    except Exception:
+        pass
+
+    # covalent attachment: a bond to a labelled stub (e.g. "Cys145"), placed after the
+    # layout in the most open direction so it never lands on the molecule
+    cov = [it for it in sc.inters if it.kind == "covalent" and it.lig_atom in name_to_idx]
+    if cov:
+        conf = mol.GetConformer()
+        P = np.array([[conf.GetAtomPosition(i).x, conf.GetAtomPosition(i).y]
+                      for i in range(mol.GetNumAtoms())])
+        rw = Chem.RWMol(mol)
+        stubs = []
+        for it in cov:
+            ai = name_to_idx[it.lig_atom]
+            best, best_d = None, -1
+            for ang in np.radians(np.arange(0, 360, 10)):
+                q = P[ai] + 1.5 * np.array([np.cos(ang), np.sin(ang)])
+                dmin = np.min(np.linalg.norm(np.delete(P, ai, axis=0) - q, axis=1))
+                if dmin > best_d:
+                    best, best_d = q, dmin
+            d = Chem.Atom(0)
+            d.SetProp("atomLabel", _res_label(it.residue))
+            di = rw.AddAtom(d)
+            rw.AddBond(ai, di, Chem.BondType.SINGLE)
+            stubs.append((di, best))
+            P = np.vstack([P, best])
+        mol = rw.GetMol()
+        Chem.SanitizeMol(mol, catchErrors=True)
+        conf2 = Chem.Conformer(mol.GetNumAtoms())
+        for i in range(mol.GetNumAtoms()):
+            conf2.SetAtomPosition(i, [float(P[i][0]), float(P[i][1]), 0.0])
+        conf2.Set3D(False)
+        mol.RemoveAllConformers()
+        mol.AddConformer(conf2, assignId=True)
+
+    mol = rdMolDraw2D.PrepareMolForDrawing(mol, kekulize=True, addChiralHs=True, wedgeBonds=True)
+
+    contacts = {}
+    if style == "halo":
+        soft = (0.80, 0.88, 0.97)        # pale blue glow
+        for it in sc.inters:
+            if it.kind in ("hydrophobic", "covalent"):
+                continue
+            names = it.ring_atoms or [it.lig_atom]
+            for n in names:
+                if n in name_to_idx:
+                    contacts[name_to_idx[n]] = soft
+
+    d2d = rdMolDraw2D.MolDraw2DCairo(W, H)
+    o = d2d.drawOptions()
+    o.clearBackground = True
+    o.padding = 0.06
+    o.bondLineWidth = 3
+    o.scaleBondWidth = False
+    o.multipleBondOffset = 0.16
+    o.additionalAtomLabelPadding = 0.12
+    o.fixedBondLength = 64
+    o.minFontSize = 26
+    o.maxFontSize = 40
+    o.annotationFontScale = 0.7
+    o.addStereoAnnotation = False
+    o.unspecifiedStereoIsUnknown = False
+    o.fillHighlights = True
+    o.highlightRadius = 0.5
+    o.updateAtomPalette(_PALETTE)
+    d2d.DrawMolecule(mol, highlightAtoms=list(contacts), highlightAtomColors=contacts,
+                     highlightBonds=[], highlightAtomRadii={i: 0.5 for i in contacts})
+    d2d.FinishDrawing()
+    img = Image.open(io.BytesIO(d2d.GetDrawingText())).convert("RGB")
+
+    # crop to the drawing, then add an optional title and a one-line key
+    arr = np.asarray(img.convert("L"))
+    ys, xs = np.where(arr < 248)
+    m = 40
+    body = img.crop((max(0, xs.min() - m), max(0, ys.min() - m),
+                     min(W, xs.max() + m), min(H, ys.max() + m)))
+    f_t, f_k = font(40, "bold"), font(26, "regular")
+    key = "Shaded: atoms in polar contact with the protein" if contacts else ""
+    top = 80 if title else 16
+    bottom = 64 if key else 16
+    tmp = ImageDraw.Draw(body)
+    tw = tmp.textbbox((0, 0), title, font=f_t)[2] + 60 if title else 0
+    CW = max(body.width, tw)
+    out = Image.new("RGB", (CW, body.height + top + bottom), "white")
+    out.paste(body, ((CW - body.width) // 2, top))
+    d = ImageDraw.Draw(out)
+    if title:
+        d.text((30, 20), title, font=f_t, fill=_hex("#1F1F1F"))
+    if key:
+        kw = d.textbbox((0, 0), key, font=f_k)[2]
+        x, y = (CW - kw - 44) // 2, out.height - bottom + 14
+        d.ellipse([x, y + 2, x + 28, y + 30], fill=tuple(int(c * 255) for c in (0.80, 0.88, 0.97)))
+        d.text((x + 44, y), key, font=f_k, fill=_hex("#555555"))
+    out.save(path, dpi=(300, 300))
+    return path
