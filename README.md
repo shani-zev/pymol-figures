@@ -26,7 +26,7 @@ ready-to-open PyMOL session and animations. It runs fully headless with open-sou
 ## Install
 **As a Claude Code skill** (recommended). Clone into your personal skills folder:
 ```
-git clone https://github.com/shani-menow/pymol-figures ~/.claude/skills/pymol-figures
+git clone https://github.com/shanizev/pymol-figures ~/.claude/skills/pymol-figures
 ```
 Then ask Claude Code something like *"make a publication figure of PDB 6LU7 with its ligand"*.
 On first use, the skill creates a Python environment in its folder and installs the dependencies.
