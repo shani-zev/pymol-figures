@@ -101,11 +101,10 @@ def flythrough(sc, path_noext, size=1080, hold=24, travel=90, morph=36, rock=72,
             cmd.disable("surf_obj")
         else:
             cmd.enable("surf_obj")
-        cmd.set("sphere_scale", max(0.0, 1.0 - b * 1.2), "lig")
-        if b >= 0.83:
-            cmd.hide("spheres", "lig")
-        else:
-            cmd.show("spheres", "lig")
+        # space-filling spheres shrink into the ball-and-stick balls
+        from .figures import BALL
+        cmd.set("sphere_scale", 1.0 - b * (1.0 - BALL), "lig")
+        cmd.show("spheres", "lig")
         cmd.set("stick_transparency", 1 - b, "pocket and not lig")
         cmd.set("cartoon_transparency", 0.55 * b)
         for o in dash_objs:

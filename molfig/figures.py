@@ -10,6 +10,7 @@ from . import annotate, interactions, ligand, loader, styles, views
 from .styles import hex_color
 
 OBJ = "prot"
+BALL = 0.26   # sphere scale of the ball-and-stick ligand
 
 
 class Scene:
@@ -137,11 +138,12 @@ class Scene:
             ks = " or ".join(key)
             styles.color_by_element(f"({ks}) and not name CA", self.S["highlight_c"])
             cmd.set("stick_color", hex_color(self.S["highlight_c"]), f"({ks}) and name CA")
-        if show_ligand:
+        if show_ligand:                         # ball-and-stick ligand
             cmd.show("sticks", "lig")
-        cmd.set("stick_radius", 0.27, "lig")
+            cmd.show("spheres", "lig")
+        cmd.set("stick_radius", 0.16, "lig")
         styles.color_by_element("lig", self.S["ligand_c"])
-        cmd.set("sphere_scale", 0.25, "lig")
+        cmd.set("sphere_scale", BALL, "lig")
         if self.metals:
             cmd.show("spheres", "mf_metals")
             cmd.set("sphere_scale", 0.45, "mf_metals")
