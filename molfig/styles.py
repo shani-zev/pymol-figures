@@ -81,7 +81,6 @@ def global_settings(style):
         "dash_round_ends": 1,
         "surface_quality": 1,
         "transparency_mode": 1,           # multi-layer transparency
-        "surface_cavity_mode": 1,         # no internal cavity surfaces
         "two_sided_lighting": 1,
         "valence": 0,
         "field_of_view": 20,

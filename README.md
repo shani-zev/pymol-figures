@@ -79,6 +79,9 @@ Default recipes: `before,overview,pocket,map2d,panels,story,session`. Use `--rec
 - A grayscale contrast check: the ligand must differ from its surroundings in brightness, not only in hue.
 - Commercial mode adds a semi-transparent pocket surface, shown only behind the ligand.
 - Optional `--charge-surface` for pockets where charge drives binding.
+- Optional `--poster` for a flat-colour poster look (`ray_trace_mode 3`), and `--cell` to draw the crystallographic unit cell.
+
+![Binding site from two angles](assets/pocket_90.png)
 
 ## Bundled examples
 | preset | system |

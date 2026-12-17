@@ -17,7 +17,7 @@ class Scene:
                  scheme="chain", cutoff=4.5, view_mode="auto", highlight=None,
                  label_style="one", title=None, subtitle=None, keep_waters=False,
                  show_hydrophobic=False, max_labels=14, out="out", mode="article",
-                 ligand_name=None, charge_surface=False):
+                 ligand_name=None, charge_surface=False, poster=False, cell=False):
         self.src, self.ligand_spec, self.chains, self.remove = src, ligand_spec, chains, remove
         self.style, self.scheme, self.cutoff, self.view_mode = style, scheme, cutoff, view_mode
         self.highlight = [h.strip().upper() for h in (highlight or []) if h.strip()]
@@ -27,6 +27,7 @@ class Scene:
         # "article": every pocket residue, distances, full legend.
         # "commercial": only residues that make real contacts, few big labels, clean look.
         self.mode, self.ligand_name, self.charge_surface = mode, ligand_name, charge_surface
+        self.poster, self.cell = poster, cell
         self.simple = mode == "commercial"
         if self.simple:
             self.show_hydrophobic = False
@@ -39,6 +40,8 @@ class Scene:
         cmd.reinitialize()
         styles.reset_registry()
         self.S = styles.global_settings(self.style)
+        if self.poster:
+            cmd.set("ray_trace_mode", 3)       # flat colours + thick outlines (poster style)
         self.name = loader.load(self.src, OBJ, self.chains, self.remove, self.keep_waters)
         self.lig, self.lig_resn = ligand.detect(OBJ, self.ligand_spec)
         self.metals = ligand.nearby_metals(OBJ, self.lig) if self.lig else None
@@ -100,6 +103,9 @@ class Scene:
                 cmd.set("sphere_scale", 1.0, "lig")
             styles.color_by_element("lig", self.S["ligand_c"])
             cmd.set("stick_radius", 0.3, "lig")
+        if self.cell:
+            cmd.set("cell_color", hex_color("#444444"))
+            cmd.show("cell", OBJ)
         if self.metals:
             cmd.show("spheres", "mf_metals")
             cmd.set("sphere_scale", 0.9, "mf_metals")
@@ -147,6 +153,7 @@ class Scene:
             radius = 9.0 if self.simple else self.cutoff + 2
             cmd.create("pocket_surf", f"{OBJ} and polymer")
             cmd.hide("everything", "pocket_surf")
+            cmd.set("surface_cavity_mode", 1, "pocket_surf")   # clean pocket: no inner walls
             self._surf_sel = f"pocket_surf and (byres (pocket_surf within {radius} of lig))"
             cmd.show("surface", self._surf_sel)
             cmd.set("transparency", 0.45 if self.simple else 0.82, "pocket_surf")
@@ -331,9 +338,32 @@ def overview(sc, path, w=2400, h=1800, view=None, letter=None, title=True, auto_
             w, h = (side, int(side / ar)) if ar >= 1 else (int(side * ar), side)
         top = 0.1 if (title and sc.title) else 0.05
         view = views.fit_view(f"{OBJ} and polymer", w / h, margin=top)
+    if sc.cell and _cell_corners():
+        view = views.fit_view(f"{OBJ} or mf_cellbox", w / h, margin=0.05)   # frame the unit cell too
     sc.render(path, w, h, view, legend=False, title=title, letter=letter)
     sc.last_overview = (view, w, h)
     return view
+
+
+def _cell_corners():
+    """Pseudo-atoms at the 8 unit-cell corners (object mf_cellbox, hidden) for framing."""
+    sym = cmd.get_symmetry(OBJ)
+    if not sym or not sym[0] or sym[0] <= 1.0:
+        return False
+    a, b, c = sym[0:3]
+    al, be, ga = np.radians(sym[3:6])
+    v = np.sqrt(1 - np.cos(al) ** 2 - np.cos(be) ** 2 - np.cos(ga) ** 2
+                + 2 * np.cos(al) * np.cos(be) * np.cos(ga))
+    M = np.array([[a, b * np.cos(ga), c * np.cos(be)],
+                  [0, b * np.sin(ga), c * (np.cos(al) - np.cos(be) * np.cos(ga)) / np.sin(ga)],
+                  [0, 0, c * v / np.sin(ga)]])
+    cmd.delete("mf_cellbox")
+    for i in (0, 1):
+        for j in (0, 1):
+            for k in (0, 1):
+                cmd.pseudoatom("mf_cellbox", pos=list(map(float, M @ np.array([i, j, k]))))
+    cmd.hide("everything", "mf_cellbox")
+    return True
 
 
 def pocket(sc, path, w=2400, h=1800, view=None, letter=None, legend=True, surface=None,

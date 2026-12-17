@@ -68,6 +68,7 @@ soft 4-light lighting with low specular, colour-blind-safe palette (no red next 
 Commercial mode adds a pocket surface (residues ≤ 9 Å, 0.45 transparency, multi-layer,
 no cavities) kept only *behind* the ligand so it never veils it. `--charge-surface` colours
 that surface pale blue (+) / pale red (−): use it only when charge drives binding.
+`--poster` gives a flat-colour poster look (ray_trace_mode 3); `--cell` draws and frames the unit cell in the overview.
 Also always written: `interactions.csv`, `summary.json`.
 The 2D map takes bond orders from the wwPDB Chemical Component Dictionary for the
 ligand code (atom names then match the 3D structure); for unknown ligands it falls back

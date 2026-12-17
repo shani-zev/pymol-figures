@@ -38,6 +38,10 @@ def parse(argv=None):
     p.add_argument("--mode", default="article", choices=["article", "commercial"],
                    help="article: full detail (all pocket residues, distances); commercial: "
                         "simple and clean (key contacts only, big labels, no numbers)")
+    p.add_argument("--poster", action="store_true",
+                   help="poster look: flat colours with thick outlines (ray_trace_mode 3)")
+    p.add_argument("--cell", action="store_true",
+                   help="draw the crystallographic unit cell in the overview")
     p.add_argument("--style", default="nature", choices=["nature", "pastel", "dark"])
     p.add_argument("--color", dest="scheme", default="chain", choices=["chain", "spectrum", "ss", "single"])
     p.add_argument("--view", dest="view_mode", default="auto", choices=["auto", "membrane", "ligand"])
@@ -95,7 +99,8 @@ def main(argv=None):
     sc = figures.Scene(a.source, a.ligand, a.chains, a.remove, a.style, a.scheme, a.cutoff,
                        a.view_mode, hl, a.label_style, a.title, a.subtitle,
                        show_hydrophobic=a.show_hydrophobic, max_labels=a.max_labels, out=out,
-                       mode=a.mode, ligand_name=a.ligand_name, charge_surface=a.charge_surface)
+                       mode=a.mode, ligand_name=a.ligand_name, charge_surface=a.charge_surface,
+                       poster=a.poster, cell=a.cell)
     if a.charge_surface and a.surface_pocket is None:
         a.surface_pocket = True
 
