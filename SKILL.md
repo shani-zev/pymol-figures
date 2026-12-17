@@ -48,6 +48,9 @@ Recipes (comma-separated or `all`):
 |---|---|
 | `overview` | `overview.png` whole protein, ligand as spheres, transparent surface |
 | `pocket` | `pocket.png` close-up, labelled residues, interaction dashes, legend |
+| `pocket90` | `pocket_90.png` binding site + the same site turned 90° about Y, with a rotation arrow (shows contacts hidden in one view) |
+| `apoholo` | `apo.png` + `holo.png` same camera, ligand hidden / shown — two slides for a PowerPoint Morph/Fade |
+| `gray` | `*_grayscale.png` black-and-white test of the figures; warns if ligand and surroundings differ only in hue |
 | `map2d` | `interactions_2d.png` RDKit 2D ligand diagram: residue bubbles, coloured contact lines with distances (backbone contacts marked "(bb)") |
 | `panels` | `panels.png` A–D: front / 90° / top / pocket |
 | `story` | `story.png` 1 zoom out → 2 active site → 3 2D map (landscape) |
@@ -59,6 +62,12 @@ Recipes (comma-separated or `all`):
 | `fly` | `flythrough.mp4/.gif` zoom from overview into the pocket, interactions fade in, ends on the 2D map |
 | `wipe` | `before_after_wipe.mp4/.gif` slider reveal |
 Default recipes: `before,overview,pocket,map2d,panels,story,session`.
+Suggested extras: article → `pocket90,gray`; commercial/investors → `apoholo`.
+Built-in look (all modes): slim helices (`cartoon_oval_length 0.9`), bold dense dashes,
+soft 4-light lighting with low specular, colour-blind-safe palette (no red next to green).
+Commercial mode adds a pocket surface (residues ≤ 9 Å, 0.45 transparency, multi-layer,
+no cavities) kept only *behind* the ligand so it never veils it. `--charge-surface` colours
+that surface pale blue (+) / pale red (−): use it only when charge drives binding.
 Also always written: `interactions.csv`, `summary.json`.
 The 2D map takes bond orders from the wwPDB Chemical Component Dictionary for the
 ligand code (atom names then match the 3D structure); for unknown ligands it falls back

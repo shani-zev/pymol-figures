@@ -17,7 +17,7 @@ class Scene:
                  scheme="chain", cutoff=4.5, view_mode="auto", highlight=None,
                  label_style="one", title=None, subtitle=None, keep_waters=False,
                  show_hydrophobic=False, max_labels=14, out="out", mode="article",
-                 ligand_name=None):
+                 ligand_name=None, charge_surface=False):
         self.src, self.ligand_spec, self.chains, self.remove = src, ligand_spec, chains, remove
         self.style, self.scheme, self.cutoff, self.view_mode = style, scheme, cutoff, view_mode
         self.highlight = [h.strip().upper() for h in (highlight or []) if h.strip()]
@@ -26,7 +26,7 @@ class Scene:
         self.out = out
         # "article": every pocket residue, distances, full legend.
         # "commercial": only residues that make real contacts, few big labels, clean look.
-        self.mode, self.ligand_name = mode, ligand_name
+        self.mode, self.ligand_name, self.charge_surface = mode, ligand_name, charge_surface
         self.simple = mode == "commercial"
         if self.simple:
             self.show_hydrophobic = False
@@ -105,7 +105,10 @@ class Scene:
             cmd.set("sphere_scale", 0.9, "mf_metals")
             cmd.color(hex_color("#8C6BB1"), "mf_metals")
 
-    def style_pocket(self, surface=False, cartoon_alpha=0.45):
+    def style_pocket(self, surface=None, cartoon_alpha=0.45, show_ligand=True):
+        """surface=None -> on in commercial mode (pocket surface within 9 A, 0.45 transparent)."""
+        if surface is None:
+            surface = self.simple
         self._base()
         cmd.delete("surf_obj")
         cmd.set("cartoon_transparency", 0.6 if self.simple else cartoon_alpha)
@@ -128,7 +131,8 @@ class Scene:
             ks = " or ".join(key)
             styles.color_by_element(f"({ks}) and not name CA", self.S["highlight_c"])
             cmd.set("stick_color", hex_color(self.S["highlight_c"]), f"({ks}) and name CA")
-        cmd.show("sticks", "lig")
+        if show_ligand:
+            cmd.show("sticks", "lig")
         cmd.set("stick_radius", 0.27, "lig")
         styles.color_by_element("lig", self.S["ligand_c"])
         cmd.set("sphere_scale", 0.25, "lig")
@@ -136,13 +140,28 @@ class Scene:
             cmd.show("spheres", "mf_metals")
             cmd.set("sphere_scale", 0.45, "mf_metals")
             cmd.color(hex_color("#8C6BB1"), "mf_metals")
-        interactions.draw(self.inters, show_hydrophobic=self.show_hydrophobic)
+        if show_ligand:
+            interactions.draw(self.inters, show_hydrophobic=self.show_hydrophobic)
         if surface:
+            # only residues within 9 A of the ligand, multi-layer transparency, no cavities
+            radius = 9.0 if self.simple else self.cutoff + 2
             cmd.create("pocket_surf", f"{OBJ} and polymer")
             cmd.hide("everything", "pocket_surf")
-            cmd.show("surface", f"pocket_surf and (byres (pocket_surf within {self.cutoff + 2} of lig))")
-            cmd.set("transparency", 0.82, "pocket_surf")
+            self._surf_sel = f"pocket_surf and (byres (pocket_surf within {radius} of lig))"
+            cmd.show("surface", self._surf_sel)
+            cmd.set("transparency", 0.45 if self.simple else 0.82, "pocket_surf")
             cmd.color(hex_color(self.S["surface_c"]), "pocket_surf")
+            if self.charge_surface:
+                self.color_charge("pocket_surf")
+
+    def color_charge(self, obj):
+        """Softened charge surface: pale blue (+) / pale red (-) on charged side chains.
+        A simple stand-in for electrostatics that non-chemists read as 'chemical fit'."""
+        cmd.color(hex_color("#F2F2F2"), obj)
+        cmd.color(hex_color("#9DB8E8"), f"{obj} and ((resn LYS and name NZ+CE) or "
+                                        f"(resn ARG and name NE+CZ+NH1+NH2))")
+        cmd.color(hex_color("#EBA3A3"), f"{obj} and ((resn ASP and name CG+OD1+OD2) or "
+                                        f"(resn GLU and name CD+OE1+OE2))")
 
     def dash_pairs(self):
         return [(it.p1, it.p2) for it in self.inters if it.kind != "hydrophobic"]
@@ -231,14 +250,36 @@ class Scene:
               for k in kinds]
         if self.metals:
             e.append(("Metal ion", "#8C6BB1", "dot"))
+        if self.charge_surface:
+            e += [("Positive surface", "#9DB8E8", "swatch"), ("Negative surface", "#EBA3A3", "swatch")]
         return e
 
     # ---------------------------------------------------------------- render
+    def _trim_surface(self, v):
+        """Keep the pocket surface only behind the ligand (a cradle), so it never
+        veils the ligand or the residues in front of it."""
+        if not (self.lig and "pocket_surf" in cmd.get_names("objects")
+                and getattr(self, "_surf_sel", None)):
+            return
+        cmd.show("surface", self._surf_sel)
+        v = np.asarray(v, float)
+        R = v[0:9].reshape(3, 3)
+        lz = float(((views.coords("lig") - v[12:15]) @ R[:, 2]).mean())
+        m = cmd.get_model(self._surf_sel)
+        front = [a.index for a in m.atom
+                 if float((np.asarray(a.coord) - v[12:15]) @ R[:, 2]) > lz]
+        for i in range(0, len(front), 400):
+            cmd.hide("surface", "pocket_surf and index " + "+".join(map(str, front[i:i + 400])))
+        # key residues drawn as sticks: no surface patch over them
+        for ks in self.key_residue_sels():
+            cmd.hide("surface", "pocket_surf and " + ks.replace(f"{OBJ} and", "pocket_surf and"))
+
     def render(self, path, w, h, view=None, labels=None, legend=False, title=False,
                letter=None, label_alpha=1.0, ray=True):
         if view is not None:
             cmd.set_view(view)
         v = cmd.get_view()
+        self._trim_surface(v)
         tmp = path + ".raw.png"
         cmd.png(tmp, w, h, ray=1 if ray else 0)
         img = Image.open(tmp).convert("RGBA")
@@ -295,7 +336,7 @@ def overview(sc, path, w=2400, h=1800, view=None, letter=None, title=True, auto_
     return view
 
 
-def pocket(sc, path, w=2400, h=1800, view=None, letter=None, legend=True, surface=False,
+def pocket(sc, path, w=2400, h=1800, view=None, letter=None, legend=True, surface=None,
            which_labels="all"):
     if not sc.lig:
         return None
@@ -306,6 +347,57 @@ def pocket(sc, path, w=2400, h=1800, view=None, letter=None, legend=True, surfac
     v = view
     sc.render(path, w, h, v, labels=sc.label_items(which_labels), legend=legend, letter=letter)
     return v
+
+
+def pocket_rotated(sc, path, w=2400, h=1200, degrees=90):
+    """Two views of the binding site, the second turned 90 deg about Y, with a
+    rotation arrow between them - shows contacts hidden in a single view."""
+    if not sc.lig:
+        return None
+    from .compose import rotation_pair
+    out = os.path.dirname(path)
+    pw = (w - int(w * 0.08)) // 2
+    a, b = os.path.join(out, "_rot_a.png"), os.path.join(out, "_rot_b.png")
+    v0 = pocket(sc, a, pw, h, legend=False)
+    cmd.set_view(v0)
+    cmd.turn("y", degrees)
+    v1 = pocket_fit(sc, pw / h)
+    sc.render(b, pw, h, v1, labels=sc.label_items(), legend=True)
+    rotation_pair(a, b, path, f"{degrees}°", gap=w - 2 * pw)
+    for f in (a, b):
+        os.remove(f)
+    return path
+
+
+def apo_holo(sc, out_dir, w=1920, h=1080):
+    """Same camera, protein alone (apo) and with the ligand bound (holo): two slides
+    for a PowerPoint Morph/Fade. (Apo = ligand hidden, not a separate apo structure.)"""
+    if not sc.lig:
+        return []
+    sc.style_pocket()
+    views.pocket_view(OBJ, "lig", "pocket", sc.dash_pairs())
+    v = pocket_fit(sc, w / h)
+    holo = os.path.join(out_dir, "holo.png")
+    sc.render(holo, w, h, v, labels=sc.label_items(), legend=True)
+    sc.style_pocket(show_ligand=False)
+    apo = os.path.join(out_dir, "apo.png")
+    sc.render(apo, w, h, v, labels=sc.label_items())
+    return [apo, holo]
+
+
+def grayscale(paths, sc=None):
+    """'Black-and-white test': write *_grayscale.png next to each figure and report
+    colour pairs that differ only in hue."""
+    made = []
+    for p in paths:
+        if p and os.path.exists(p):
+            g = p[:-4] + "_grayscale.png"
+            Image.open(p).convert("L").save(g, dpi=(300, 300))
+            made.append(g)
+    if sc is not None:
+        for w in styles.grayscale_check(sc.style):
+            print("[molfig] grayscale warning:", w)
+    return made
 
 
 def pocket_fit(sc, aspect, margin=0.1, clip_front=4.0):

@@ -198,3 +198,36 @@ def before_after_story(before_path, overview, pocket, map2d, path, size=(1080, 1
     ImageDraw.Draw(canvas).line([(0, bh + 3), (W, bh + 3)], fill=(225, 228, 232), width=6)
     canvas.save(path, dpi=(300, 300))
     return path
+
+
+def rotation_pair(left, right, path, label="90°", gap=200, color=(242, 142, 43)):
+    """[left] (curved rotation arrow + label) [right]."""
+    a, b = Image.open(left).convert("RGB"), Image.open(right).convert("RGB")
+    H = max(a.height, b.height)
+    W = a.width + gap + b.width
+    canvas = Image.new("RGB", (W, H), "white")
+    canvas.paste(a, (0, (H - a.height) // 2))
+    canvas.paste(b, (a.width + gap, (H - b.height) // 2))
+    d = ImageDraw.Draw(canvas)
+    cx, cy = a.width + gap / 2, H / 2
+    r = gap * 0.36
+    width = max(6, gap // 22)
+    box = [cx - r, cy - r * 0.55, cx + r, cy + r * 0.55]          # flat ellipse = turn about Y
+    d.arc(box, start=200, end=520, fill=color, width=width)
+    # arrow head at the end of the arc (angle 520 = 160 deg)
+    t = np.radians(160)
+    tip = np.array([cx + r * np.cos(t), cy + r * 0.55 * np.sin(t)])
+    tang = np.array([-np.sin(t) * r, np.cos(t) * r * 0.55])
+    tang /= np.linalg.norm(tang)
+    n = np.array([-tang[1], tang[0]])
+    hsz = width * 2.6
+    d.polygon([tuple(tip + tang * hsz), tuple(tip - n * hsz * 0.8), tuple(tip + n * hsz * 0.8)], fill=color)
+    f = font(int(gap * 0.2), "bold")
+    tw, th = d.textbbox((0, 0), label, font=f)[2:]
+    d.text((cx - tw / 2, cy + r * 0.55 + gap * 0.08), label, font=f, fill=(40, 40, 40))
+    f2 = font(int(gap * 0.12), "regular")
+    t2 = "about Y"
+    tw2 = d.textbbox((0, 0), t2, font=f2)[2]
+    d.text((cx - tw2 / 2, cy + r * 0.55 + gap * 0.08 + th * 1.25), t2, font=f2, fill=(110, 110, 110))
+    canvas.save(path, dpi=(300, 300))
+    return path

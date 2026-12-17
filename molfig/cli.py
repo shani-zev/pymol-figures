@@ -8,7 +8,8 @@ import os
 import shutil
 import time
 
-RECIPES = ["before", "overview", "pocket", "map2d", "panels", "zoom", "story", "compare",
+RECIPES = ["before", "overview", "pocket", "pocket90", "map2d", "panels", "zoom", "story", "compare",
+           "apoholo", "gray",
            "session", "spin", "fly", "wipe"]
 
 
@@ -46,7 +47,11 @@ def parse(argv=None):
     p.add_argument("--max-labels", type=int, default=14)
     p.add_argument("--hydrophobic", dest="show_hydrophobic", action="store_true",
                    help="also draw hydrophobic contacts as dashes")
-    p.add_argument("--surface-pocket", action="store_true", help="transparent pocket surface")
+    p.add_argument("--surface-pocket", dest="surface_pocket", action="store_const", const=True,
+                   default=None, help="transparent pocket surface (default: on in commercial mode)")
+    p.add_argument("--charge-surface", action="store_true",
+                   help="colour the pocket surface by charge (pale blue +, pale red -); "
+                        "use when charge drives binding")
     p.add_argument("--title")
     p.add_argument("--subtitle")
     p.add_argument("--ligand-name", help="display name of the ligand for the 2D map title")
@@ -90,7 +95,9 @@ def main(argv=None):
     sc = figures.Scene(a.source, a.ligand, a.chains, a.remove, a.style, a.scheme, a.cutoff,
                        a.view_mode, hl, a.label_style, a.title, a.subtitle,
                        show_hydrophobic=a.show_hydrophobic, max_labels=a.max_labels, out=out,
-                       mode=a.mode, ligand_name=a.ligand_name)
+                       mode=a.mode, ligand_name=a.ligand_name, charge_surface=a.charge_surface)
+    if a.charge_surface and a.surface_pocket is None:
+        a.surface_pocket = True
 
     if any(r in recipes for r in ("overview", "before", "compare", "wipe")):
         p = os.path.join(out, "overview.png")
@@ -104,6 +111,11 @@ def main(argv=None):
         p = os.path.join(out, "pocket.png")
         figures.pocket(sc, p, a.width, a.height, surface=a.surface_pocket)
         made.append(p)
+    if "pocket90" in recipes and sc.lig:
+        p = os.path.join(out, "pocket_90.png")
+        made.append(figures.pocket_rotated(sc, p, a.width, a.height * 2 // 3))
+    if "apoholo" in recipes and sc.lig:
+        made += figures.apo_holo(sc, out)
     map2d = os.path.join(out, "interactions_2d.png")
     if sc.lig and any(r in recipes for r in ("map2d", "story", "compare", "fly")):
         from . import ligand2d
@@ -146,6 +158,9 @@ def main(argv=None):
         p = os.path.join(out, f"{sc.name}_session.pse")
         figures.save_session(sc, p)
         made.append(p)
+    if "gray" in recipes:
+        made += figures.grayscale([os.path.join(out, f) for f in
+                                   ("overview.png", "pocket.png", "pocket_90.png", "holo.png")], sc)
     for d in os.listdir(out):
         if d.startswith("_frames_"):
             shutil.rmtree(os.path.join(out, d), ignore_errors=True)

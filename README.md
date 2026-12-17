@@ -60,6 +60,9 @@ python run.py --preset sarscov2 --mode commercial       # simple, clean version
 | `overview` | whole protein, ligand as spheres, transparent surface |
 | `pocket` | close-up with labelled residues, interaction dashes, legend |
 | `map2d` | RDKit 2D ligand interaction map |
+| `pocket90` | binding site + 90° rotated view with a rotation arrow |
+| `apoholo` | apo / holo pair from the same camera (for a PowerPoint Morph) |
+| `gray` | grayscale previews: the black-and-white contrast test |
 | `panels` | A–D: front / 90° / top / pocket |
 | `story` | zoom out → active site → 2D map |
 | `session` | `<ID>_session.pse` with scenes |
@@ -67,6 +70,15 @@ python run.py --preset sarscov2 --mode commercial       # simple, clean version
 | `spin`, `fly`, `wipe` | MP4 + GIF animations |
 
 Default recipes: `before,overview,pocket,map2d,panels,story,session`. Use `--recipes all` for everything, and `--fast` for quick previews of the animations.
+
+## Built-in design choices
+- Slim helices (`cartoon_oval_length 0.9`) that do not hide the ligand.
+- Bold, dense interaction dashes that survive printing.
+- Soft four-light illumination with low specular highlights, for a modern, non-plastic look.
+- Colour-blind-safe colours: blue, magenta, turquoise and dark yellow, never red next to green.
+- A grayscale contrast check: the ligand must differ from its surroundings in brightness, not only in hue.
+- Commercial mode adds a semi-transparent pocket surface, shown only behind the ligand.
+- Optional `--charge-surface` for pockets where charge drives binding.
 
 ## Bundled examples
 | preset | system |
